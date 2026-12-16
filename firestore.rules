@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authenticated() { return request.auth != null; }
+    function signedIn() { return authenticated() && request.auth.token.email_verified == true; }
+    function isAdmin() {
+      return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true;
+    }
+    function ownsStall(id) {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'stall_staff'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true
+        && get(/databases/$(database)/documents/stalls/$(id)).data.managerId == request.auth.uid;
+    }
+    function validProduct() {
+      return request.resource.data.keys().hasAll(['name', 'price', 'stallId', 'isAvailable', 'stock'])
+        && request.resource.data.keys().hasOnly(['name', 'price', 'stallId', 'isAvailable', 'stock'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.price is number && request.resource.data.price >= 0
+        && request.resource.data.stallId is string && request.resource.data.isAvailable is bool
+        && request.resource.data.stock is int && request.resource.data.stock >= 0;
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if authenticated() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['fullName', 'email', 'role', 'isActive'])
+        && request.resource.data.keys().hasAll(['fullName', 'email', 'role', 'isActive'])
+        && request.resource.data.fullName is string && request.resource.data.fullName.size() > 0
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'campus_user'
+        && request.resource.data.isActive == true;
+      allow update: if isAdmin() && resource.data.role in ['campus_user', 'stall_staff']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['campus_user', 'stall_staff'];
+      allow delete: if false;
+    }
+    match /stalls/{stallId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['name', 'description', 'managerId', 'isOpen', 'isActive'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.description is string
+        && request.resource.data.managerId is string
+        && request.resource.data.isOpen is bool && request.resource.data.isActive is bool
+        && (request.resource.data.managerId == '' || (
+          get(/databases/$(database)/documents/users/$(request.resource.data.managerId)).data.role == 'stall_staff'
+          && get(/databases/$(database)/documents/users/$(request.resource.data.managerId)).data.isActive == true));
+      allow delete: if false;
+    }
+    match /products/{productId} {
+      allow read: if signedIn();
+      allow create: if ownsStall(request.resource.data.stallId) && validProduct();
+      allow update: if ownsStall(resource.data.stallId)
+        && request.resource.data.stallId == resource.data.stallId && validProduct();
+      allow delete: if ownsStall(resource.data.stallId);
+    }
+  }
+}

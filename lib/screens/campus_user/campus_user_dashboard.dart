@@ -1,6 +1,6 @@
-
 import 'package:material_ui/material_ui.dart';
 
+import '../orders_screen.dart';
 import '../../models/app_user.dart';
 import '../../models/stall.dart';
 import '../../services/stall_service.dart';
@@ -11,12 +11,9 @@ import 'stall_menu_screen.dart';
 class CampusUserDashboard extends StatelessWidget {
   final AppUser user;
 
-  const CampusUserDashboard({
-    super.key,
-    required this.user,
-  });
+  const CampusUserDashboard({super.key, required this.user});
 
-static final StallService _stallService = StallService();
+  static final StallService _stallService = StallService();
 
   Future<void> logout(BuildContext context) async {
     await AuthService().signOut();
@@ -25,9 +22,7 @@ static final StallService _stallService = StallService();
 
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
     );
   }
@@ -52,7 +47,6 @@ static final StallService _stallService = StallService();
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               // WELCOME SECTION
               Text(
                 'Hello, ${user.fullName}!',
@@ -67,21 +61,29 @@ static final StallService _stallService = StallService();
 
               const Text(
                 'What would you like to eat today?',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 15,
-                ),
+                style: TextStyle(color: Colors.grey, fontSize: 15),
               ),
 
               const SizedBox(height: 25),
 
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.receipt_long),
+                  title: const Text('My orders'),
+                  subtitle: const Text('Track pickup status or view history'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
               // STALL SECTION
               const Text(
                 'Campus Food Stalls',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
 
               const SizedBox(height: 15),
@@ -90,9 +92,7 @@ static final StallService _stallService = StallService();
               StreamBuilder<List<Stall>>(
                 stream: _stallService.getActiveStalls(),
                 builder: (context, snapshot) {
-
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(
                       child: Padding(
                         padding: EdgeInsets.all(30),
@@ -103,9 +103,7 @@ static final StallService _stallService = StallService();
 
                   if (snapshot.hasError) {
                     return const Center(
-                      child: Text(
-                        'Unable to load food stalls.',
-                      ),
+                      child: Text('Unable to load food stalls.'),
                     );
                   }
 
@@ -125,33 +123,27 @@ static final StallService _stallService = StallService();
 
                   return ListView.separated(
                     shrinkWrap: true,
-                    physics:
-                        const NeverScrollableScrollPhysics(),
+                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: stalls.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-
                       final stall = stalls[index];
 
                       return Card(
                         elevation: 1,
                         color: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(15),
+                          borderRadius: BorderRadius.circular(15),
                         ),
                         child: ListTile(
-                          contentPadding:
-                              const EdgeInsets.all(15),
+                          contentPadding: const EdgeInsets.all(15),
 
                           leading: Container(
                             height: 55,
                             width: 55,
                             decoration: BoxDecoration(
                               color: const Color(0xFFE8F2EC),
-                              borderRadius:
-                                  BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
                               Icons.store,
@@ -162,14 +154,11 @@ static final StallService _stallService = StallService();
 
                           title: Text(
                             stall.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
 
                           subtitle: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const SizedBox(height: 5),
 
@@ -190,15 +179,12 @@ static final StallService _stallService = StallService();
                                   const SizedBox(width: 6),
 
                                   Text(
-                                    stall.isOpen
-                                        ? 'Open'
-                                        : 'Closed',
+                                    stall.isOpen ? 'Open' : 'Closed',
                                     style: TextStyle(
                                       color: stall.isOpen
                                           ? Colors.green
                                           : Colors.red,
-                                      fontWeight:
-                                          FontWeight.w600,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],

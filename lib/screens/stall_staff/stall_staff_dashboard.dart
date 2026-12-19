@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../orders_screen.dart';
 import '../../models/app_user.dart';
 import '../../models/stall.dart';
 import '../../services/auth_service.dart';
@@ -10,10 +11,7 @@ import 'manage_products_screen.dart';
 class StallStaffDashboard extends StatefulWidget {
   final AppUser user;
 
-  const StallStaffDashboard({
-    super.key,
-    required this.user,
-  });
+  const StallStaffDashboard({super.key, required this.user});
 
   @override
   State<StallStaffDashboard> createState() => _StallStaffDashboardState();
@@ -52,10 +50,8 @@ class _StallStaffDashboardState extends State<StallStaffDashboard> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ManageProductsScreen(
-          stallId: stall.id,
-          stallName: stall.name,
-        ),
+        builder: (_) =>
+            ManageProductsScreen(stallId: stall.id, stallName: stall.name),
       ),
     );
   }
@@ -113,10 +109,19 @@ class _StallStaffDashboardState extends State<StallStaffDashboard> {
                         padding: const EdgeInsets.all(20),
                         child: Column(
                           children: [
-                            const Icon(Icons.error_outline, color: Colors.red, size: 40),
+                            const Icon(
+                              Icons.error_outline,
+                              color: Colors.red,
+                              size: 40,
+                            ),
                             const SizedBox(height: 10),
-                            const Text('Unable to retrieve your assigned stall.'),
-                            TextButton(onPressed: () => setState(_loadManagedStall), child: const Text('Retry')),
+                            const Text(
+                              'Unable to retrieve your assigned stall.',
+                            ),
+                            TextButton(
+                              onPressed: () => setState(_loadManagedStall),
+                              child: const Text('Retry'),
+                            ),
                           ],
                         ),
                       ),
@@ -131,11 +136,25 @@ class _StallStaffDashboardState extends State<StallStaffDashboard> {
                         padding: EdgeInsets.all(22),
                         child: Column(
                           children: [
-                            Icon(Icons.store_mall_directory_outlined, size: 45, color: Colors.grey),
+                            Icon(
+                              Icons.store_mall_directory_outlined,
+                              size: 45,
+                              color: Colors.grey,
+                            ),
                             SizedBox(height: 12),
-                            Text('No active stall assigned', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                            Text(
+                              'No active stall assigned',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                              ),
+                            ),
                             SizedBox(height: 6),
-                            Text('Please contact the administrator to assign an active stall to your account.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+                            Text(
+                              'Please contact the administrator to assign an active stall to your account.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.grey),
+                            ),
                           ],
                         ),
                       ),
@@ -145,25 +164,67 @@ class _StallStaffDashboardState extends State<StallStaffDashboard> {
                   return Card(
                     color: Colors.white,
                     elevation: 1,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('YOUR ASSIGNED STALL', style: TextStyle(fontSize: 12, letterSpacing: 1, color: Colors.grey, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'YOUR ASSIGNED STALL',
+                            style: TextStyle(
+                              fontSize: 12,
+                              letterSpacing: 1,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => OrdersScreen(stallId: stall.id),
+                              ),
+                            ),
+                            icon: const Icon(Icons.receipt_long),
+                            label: const Text('Manage orders & history'),
+                          ),
                           const SizedBox(height: 8),
-                          Text(stall.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: Color(0xFF174B35))),
+                          Text(
+                            stall.name,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF174B35),
+                            ),
+                          ),
                           if (stall.description.isNotEmpty) ...[
                             const SizedBox(height: 5),
-                            Text(stall.description, style: const TextStyle(color: Colors.grey)),
+                            Text(
+                              stall.description,
+                              style: const TextStyle(color: Colors.grey),
+                            ),
                           ],
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Icon(Icons.circle, size: 9, color: stall.isOpen ? Colors.green : Colors.red),
+                              Icon(
+                                Icons.circle,
+                                size: 9,
+                                color: stall.isOpen ? Colors.green : Colors.red,
+                              ),
                               const SizedBox(width: 7),
-                              Text(stall.isOpen ? 'Open' : 'Closed', style: TextStyle(color: stall.isOpen ? Colors.green : Colors.red, fontWeight: FontWeight.w600)),
+                              Text(
+                                stall.isOpen ? 'Open' : 'Closed',
+                                style: TextStyle(
+                                  color: stall.isOpen
+                                      ? Colors.green
+                                      : Colors.red,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -174,8 +235,12 @@ class _StallStaffDashboardState extends State<StallStaffDashboard> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF176B45),
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                               icon: const Icon(Icons.restaurant_menu),
                               label: const Text('Manage Products'),

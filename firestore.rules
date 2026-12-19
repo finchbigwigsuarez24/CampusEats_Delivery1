@@ -48,6 +48,52 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/users/$(request.resource.data.managerId)).data.isActive == true));
       allow delete: if false;
     }
+    function customer() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return signedIn() && user.isActive && user.role == 'campus_user';
+    }
+    function validLine(order, id) {
+      let product = get(/databases/$(database)/documents/products/$(id)).data;
+      let line = order.items[id];
+      return id.matches('[^/]+') && line is map
+        && line.keys().hasOnly(['name','price','quantity'])
+        && line.quantity is int && line.quantity > 0 && line.quantity <= product.stock
+        && product.isAvailable && product.stallId == order.stallId
+        && line.name == product.name && line.price == product.price;
+    }
+    function validOrder(order) {
+      let stall = get(/databases/$(database)/documents/stalls/$(order.stallId)).data;
+      let ids = order.items.keys();
+      // Bound product lookups within the Firestore rules read budget.
+      return order.keys().hasOnly(['userId','stallId','stallName','items','created','status'])
+        && order.userId == request.auth.uid && order.status == 'pending'
+        && order.created == request.time && order.stallId.matches('[^/]+')
+        && stall.isOpen && stall.isActive && order.stallName == stall.name
+        && ids.size() > 0 && ids.size() <= 7
+        && (ids.size() <= 0 || validLine(order, ids[0]))
+        && (ids.size() <= 1 || validLine(order, ids[1]))
+        && (ids.size() <= 2 || validLine(order, ids[2]))
+        && (ids.size() <= 3 || validLine(order, ids[3]))
+        && (ids.size() <= 4 || validLine(order, ids[4]))
+        && (ids.size() <= 5 || validLine(order, ids[5]))
+        && (ids.size() <= 6 || validLine(order, ids[6]));
+    }
+    match /orders/{orderId} {
+      allow create: if customer() && validOrder(request.resource.data);
+      allow update: if customer() && resource.data.userId == request.auth.uid
+        && resource.data.status in ['completed', 'cancelled', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hiddenByCustomer'])
+        && request.resource.data.hiddenByCustomer == true;
+      allow read: if (customer() && resource.data.userId == request.auth.uid)
+        || ownsStall(resource.data.stallId);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((resource.data.userId == request.auth.uid && customer()
+          && resource.data.status == 'pending' && request.resource.data.status == 'cancelled')
+        || (ownsStall(resource.data.stallId) && (
+          (resource.data.status == 'pending' && request.resource.data.status in ['preparing','rejected'])
+          || (resource.data.status == 'preparing' && request.resource.data.status == 'ready')
+          || (resource.data.status == 'ready' && request.resource.data.status == 'completed'))));
+    }
     match /products/{productId} {
       allow read: if signedIn();
       allow create: if ownsStall(request.resource.data.stallId) && validProduct();

@@ -9,39 +9,13 @@ class OrderService {
   CollectionReference<Map<String, dynamic>> get _orders =>
       _db.collection('orders');
 
-  Stream<List<PickupOrder>> watch(String? stallId) => _orders
+  Stream<OrderFeed> watch(String? stallId) => _orders
       .where(stallId == null ? 'userId' : 'stallId', isEqualTo: stallId ?? _uid)
       .snapshots()
-      .map((snapshot) {
-        final orders = snapshot.docs
-            .where((doc) {
-              return stallId != null || doc.data()['hiddenByCustomer'] != true;
-            })
-            .map((doc) {
-              final data = doc.data();
-              final items = data['items'] as Map<String, dynamic>;
-              return PickupOrder(
-                doc.id,
-                data['stallName'],
-                OrderStatus.values.byName(data['status']),
-                (data['created'] as Timestamp?)?.toDate(),
-                items.map<String, OrderLine>(
-                  (id, v) => MapEntry(id, (
-                    name: v['name'] as String,
-                    price: v['price'] as num,
-                    quantity: v['quantity'] as int,
-                  )),
-                ),
-              );
-            })
-            .toList();
-        orders.sort(
-          (a, b) => (b.created?.millisecondsSinceEpoch ?? 0).compareTo(
-            a.created?.millisecondsSinceEpoch ?? 0,
-          ),
-        );
-        return orders;
-      });
+      .map((snapshot) => decodeOrders(
+        snapshot.docs.map((doc) => MapEntry(doc.id, doc.data())),
+        staff: stallId != null,
+      ));
 
   Future<void> removeFromHistory(PickupOrder order) =>
       _orders.doc(order.id).update({'hiddenByCustomer': true});
@@ -117,4 +91,53 @@ class OrderService {
       );
     }
   }
+}
+
+typedef OrderFeed = ({List<PickupOrder> orders, int invalid});
+
+OrderFeed decodeOrders(
+  Iterable<MapEntry<String, Map<String, dynamic>>> documents, {
+  required bool staff,
+}) {
+  final orders = <PickupOrder>[];
+  var invalid = 0;
+  for (final doc in documents) {
+    final data = doc.value;
+    if (!staff && data['hiddenByCustomer'] == true) continue;
+    try {
+      final items = data['items'] as Map;
+      if (items.isEmpty) throw const FormatException('Empty order');
+      final basket = <String, OrderLine>{};
+      for (final entry in items.entries) {
+        final line = entry.value as Map;
+        final quantity = line['quantity'] as num;
+        final price = line['price'] as num;
+        if (!quantity.isFinite || quantity < 1 || quantity % 1 != 0 ||
+            !price.isFinite || price < 0) {
+          throw const FormatException('Invalid order line');
+        }
+        basket[entry.key as String] = (
+          name: line['name'] as String,
+          price: price,
+          quantity: quantity.toInt(),
+        );
+      }
+      orders.add(PickupOrder(
+        doc.key,
+        data['stallName'] as String,
+        OrderStatus.values.byName(data['status'] as String),
+        (data['created'] as Timestamp?)?.toDate(),
+        basket,
+      ));
+    } on TypeError {
+      invalid++;
+    } on ArgumentError {
+      invalid++;
+    } on FormatException {
+      invalid++;
+    }
+  }
+  orders.sort((a, b) => (b.created?.millisecondsSinceEpoch ?? 0)
+      .compareTo(a.created?.millisecondsSinceEpoch ?? 0));
+  return (orders: orders, invalid: invalid);
 }

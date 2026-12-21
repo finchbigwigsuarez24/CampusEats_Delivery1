@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:material_ui/material_ui.dart';
 import '../models/pickup_order.dart';
 import '../services/order_service.dart';
@@ -36,7 +37,7 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final service = OrderService();
-  late final orders = service.watch(widget.stallId);
+  late Stream<OrderFeed> orders = service.watch(widget.stallId);
   final busy = <String>{};
   bool get staff => widget.stallId != null;
 
@@ -67,7 +68,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not delete from history. Try again.')),
+          const SnackBar(
+            content: Text('Could not delete from history. Try again.'),
+          ),
         );
       }
     } finally {
@@ -136,24 +139,57 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ],
         ),
       ),
-      body: StreamBuilder<List<PickupOrder>>(
+      body: StreamBuilder<OrderFeed>(
         stream: orders,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('Unable to load orders.'));
+            final error = snapshot.error;
+            final denied =
+                error is FirebaseException && error.code == 'permission-denied';
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    denied
+                        ? (staff
+                              ? 'Access denied. Check your stall assignment and Firestore permissions.'
+                              : 'Access denied. Check your account permissions.')
+                        : 'Unable to load orders. Check your connection.',
+                    textAlign: TextAlign.center,
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => orders = service.watch(widget.stallId)),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          return TabBarView(
+          final feed = snapshot.requireData;
+          return Column(
             children: [
-              for (final archived in [false, true])
-                orderList(
-                  snapshot.data!
-                      .where((o) => o.status.archived == archived)
-                      .toList(),
-                  archived,
+              if (feed.invalid > 0)
+                Text(
+                  'Orders with invalid data: ${feed.invalid}. Contact an administrator.',
                 ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    for (final archived in [false, true])
+                      orderList(
+                        feed.orders
+                            .where((o) => o.status.archived == archived)
+                            .toList(),
+                        archived,
+                      ),
+                  ],
+                ),
+              ),
             ],
           );
         },
@@ -181,7 +217,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${o.stallName} · #${o.id.substring(0, 6).toUpperCase()}',
+                  '${o.stallName} · #${o.id.substring(0, o.id.length.clamp(0, 6)).toUpperCase()}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 if (date != null)
